@@ -1,0 +1,20 @@
+# Speech in (faster-whisper bundles the Silero VAD model, so silero-vad/PyTorch is not needed)
+faster-whisper>=1.2,<2
+sounddevice>=0.5,<1
+numpy>=2,<3
+
+# Speech out
+piper-tts>=1.9,<2
+
+# Understanding, dialogue and retrieval
+scikit-learn>=1.8,<2
+dateparser>=1.2,<2
+rank-bm25>=0.2.2,<0.3
+PyYAML>=6,<7
+
+# Web API
+fastapi>=0.120,<1
+uvicorn>=0.38,<1
+
+# Tests
+pytest>=9,<10

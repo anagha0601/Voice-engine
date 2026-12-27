@@ -1,0 +1,144 @@
+# domain.yaml -- booking pack (sample domain, all data made up)
+
+business:
+  name: Greenfield Health Clinic
+  opening_hours:
+    days: [monday, tuesday, wednesday, thursday, friday]
+    open: "09:00"
+    close: "17:00"
+  language: en
+  fillers: [um, uh, er, ah, hmm, "you know", "i mean"]
+
+intents:
+  book:
+    - "I'd like to book a dental cleaning"
+    - "can I book an eye test for tomorrow"
+    - "book me in with Dr Walsh"
+    - "I need an appointment for a general checkup"
+    - "I want to make a booking for physiotherapy on Friday at 10"
+    - "can I get a vaccination next Tuesday morning"
+    - "schedule a checkup for Monday at 2 pm"
+    - "I'd like to see a dentist"
+    - "book a dental cleaning tomorrow at 3 pm for John"
+    - "I, uh, I want to book a, um, an eye test"
+  cancel:
+    - "cancel my appointment"
+    - "I need to cancel my booking"
+    - "I can't make it on Friday"
+    - "please cancel my eye test"
+    - "can you cancel the appointment under John Murphy"
+    - "I want to cancel my dental cleaning on Tuesday"
+    - "remove my booking for tomorrow"
+    - "I won't be able to come, cancel it"
+    - "um, I need to, uh, cancel my checkup"
+  check_availability:
+    - "what's free on Tuesday"
+    - "do you have any slots for a vaccination this week"
+    - "is there anything available tomorrow morning"
+    - "when can I see Dr Kelly"
+    - "any openings for physiotherapy on Thursday"
+    - "what times do you have for a dental cleaning"
+    - "are you free on Friday afternoon"
+    - "what's the next available eye test"
+    - "check availability for a general checkup on Monday"
+  ask_question:
+    - "what are your opening hours"
+    - "what services do you offer"
+    - "do you take walk-ins"
+    - "where are you located"
+    - "how long does a checkup take"
+    - "are you open on weekends"
+    - "do I need to bring anything"
+    - "how much is a dental cleaning"
+  "yes":
+    - "yes"
+    - "yeah that's right"
+    - "correct"
+    - "yes please"
+    - "sounds good"
+  "no":
+    - "no"
+    - "no that's wrong"
+    - "not quite"
+    - "no thanks"
+    - "that's not right"
+  other:
+    - "what's the weather like"
+    - "tell me a joke"
+    - "who won the match"
+    - "I like pizza"
+    - "how are you"
+
+slots:
+  service:
+    type: list
+    from_column: service
+    question: "Which service would you like?"
+  day:
+    type: date
+    question: "Which day works for you?"
+  time:
+    type: time
+    question: "What time would you prefer?"
+  name:
+    type: name
+    question: "Can I take your name, please?"
+
+flows:
+  book:
+    required_slots: [service, day, time, name]
+    optional_slots: []
+    tool: book_slot
+    confirm: true
+    confirm_template: "Book {service} on {day} at {time} for {name}. Is that right?"
+    reply_if_found: "Done. Your {service} is booked for {day} at {time}, {name}."
+    reply_if_none: "Sorry, that slot isn't available. Would you like another time?"
+  cancel:
+    required_slots: [name, day]
+    optional_slots: [service, time]
+    tool: cancel_booking
+    confirm: true
+    confirm_template: "Cancel the booking for {name} on {day}. Is that right?"
+    reply_if_found: "Your booking on {day} is cancelled."
+    reply_if_none: "I couldn't find a booking for {name} on {day}."
+  check_availability:
+    required_slots: [service]
+    optional_slots: [day, time]
+    tool: query_table
+    confirm: false
+    reply_if_found: "I have {results}. Would you like to book one?"
+    reply_if_none: "Nothing is free for {service} then. Want to try another day?"
+  ask_question:
+    required_slots: []
+    optional_slots: []
+    tool: lookup_faq
+    confirm: false
+    reply_if_found: "{answer}"
+    reply_if_none: "Sorry, I don't have that information. Please call the clinic."
+
+fallbacks:
+  not_understood: "Sorry, can you repeat that?"
+  too_many_failures: "I'm having trouble. Please call the clinic directly."
+  max_failures: 3
+
+faq:
+  - q: "opening hours"
+    a: "We're open Monday to Friday, 9 am to 5 pm."
+  - q: "services offered"
+    a: "We offer general checkups, dental cleaning, eye tests, physiotherapy and vaccinations."
+  - q: "walk-ins"
+    a: "Walk-ins are welcome when slots are free, but booking is recommended."
+  - q: "weekends"
+    a: "We're closed at weekends."
+
+data:
+  csv_path: packs/booking/data.csv
+  columns:
+    service: service
+    provider: provider
+    day: day
+    time: time
+    booked: booked
+  free_when: "booked == 0"
+
+vocabulary: [Greenfield, Murphy, Byrne, Kelly, Walsh, Ryan, physiotherapy, vaccination]
