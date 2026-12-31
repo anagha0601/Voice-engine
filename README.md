@@ -1,98 +1,115 @@
-# Voice-engine
+# Restaurant Voice Host
 
-A local-first, configurable voice agent engine. Speak to it, it understands, decides, acts on your data, and answers back in speech.
+[MIT License](LICENSE) | Built for the Twilio Voice AI Hackathon (Track 1: Voice AI Agent)
 
-**No API keys. No cloud calls. Runs offline on a CPU laptop.**
+**Call a restaurant and get a host that listens carefully.** A voice agent answers a real phone number, books tables, takes takeaway orders and answers questions about the menu, and it asks a clarifying question only when a caller's words could mean two different orders.
 
-> **Status: in development.** Sections marked _(planned)_ are not built yet. Results tables are filled in only with measured numbers.
+> **Status: in development.** Sections marked _(planned)_ are not built yet. The results table is filled in only with measured numbers.
 
-## What it is
+**Try it:** call `+1 XXX XXX XXXX` _(number added at submission)_
 
-A general engine plus swappable **domain packs**. The engine never changes. A pack (one YAML file plus your data) defines what the agent talks about: appointment booking, restaurant reservations, property search, and so on.
+## What it does
 
-```
-mic -> VAD -> ASR -> NLU -> Dialogue manager -> Tools (your data) -> reply -> TTS -> speaker
-                     intent + slots   state + decision     action
-```
+- Answers the phone and holds a natural conversation about a (made-up) Indian restaurant, Spice Route Kitchen
+- Searches the menu by category, vegetarian, spice level, price and gluten-free
+- Checks availability and books or cancels tables for parties of 1 to 6
+- Takes takeaway orders
+- Answers questions about hours, parking, allergies and policies from a FAQ (retrieval)
+- Hands off to a human for large groups, complaints, or after repeated misunderstandings
 
-| Layer | File | Job |
+## What makes it different: it knows when it is unsure
+
+Most voice agents guess. This one detects ambiguity in what the caller said and asks only when the readings lead to different outcomes.
+
+| Phenomenon | Example | Readings |
 |---|---|---|
-| Speech in | `engine/asr.py` | audio to text (faster-whisper) |
-| Understanding | `engine/nlu.py` | text to intent and slots |
-| Decision | `engine/dialogue.py` | state and slots to next action and reply |
-| Action | `engine/tools.py` | query a table, book a slot, save a record, FAQ lookup |
-| Speech out | `engine/tts.py` | text to audio (Piper) |
+| PP attachment | "chicken tikka with naan" | comes with naan, or add a naan |
+| Coordination scope | "vegetarian starters and desserts" | (vegetarian starters) and desserts, or vegetarian (starters and desserts) |
+| Negation scope | "no spicy dishes or nuts" | no (spicy dishes or nuts), or no spicy dishes only |
+| Quantifier scope | "two naans for each person" | two in total, or two per person |
+| Reference / ellipsis | "make it spicy", "same for him" | which item or person |
+| Phone-speech repair | "none" vs "naan", "Friday, no, Saturday" | ASR confusions and self-corrections |
 
-## Design choices
+**Clarification policy:** a question is asked only when the candidate readings would change the order, the price or the booking. Otherwise the agent proceeds, so callers are not over-questioned.
 
-- **Rule-based plus small ML, not an LLM.** Deliberate: it runs offline, is private, is fast on CPU, and every decision can be inspected and measured.
-- **Domain words never appear in engine code.** They live in the pack's `domain.yaml`.
-- **Each layer is independent.** ASR and TTS know nothing about the agent, so a fine-tuned or hosted model can be swapped in without touching the rest.
-- **Retrieval, not generation.** Knowledge questions are answered by BM25 retrieval over the pack's documents, then a reply template.
+Also included _(planned)_: spoken-form normalisation ("half past seven", phone numbers in words), phonetic fuzzy matching of dish names, filler-word and self-correction handling, and replies written to be spoken (short sentences, numbers phrased for speech).
 
-## Domain pack
+## Architecture
 
 ```
-packs/booking/
-  domain.yaml   # business info, intents + examples, slots, flows, data mapping, vocabulary
-  data.csv      # your data
-  faq/          # optional documents for knowledge questions
+Caller (phone)
+   |
+Twilio phone number
+   |  Conversation Relay: speech recognition, text-to-speech, turn-taking
+   v
+Server (Python, WebSocket)
+   |-- Ambiguity layer: parse, detect readings, clarification policy
+   |-- LLM (tool calling)
+   |       tools: search_menu, check_table, book_table, cancel_booking,
+   |              place_takeaway, lookup_faq, handoff_to_human
+   |-- Guardrails: every booking and order is validated in plain code
+   v
+SQLite (menu, tables, bookings, orders)   FAQ passages (retrieval)
+Call logs and transcripts -> evaluation script
 ```
 
-`domain.yaml` sections: `business`, `intents`, `slots`, `flows`, `data`.
+**Design rule:** the LLM never changes data directly. It can only act through tools, and the tools check every request.
 
-## Quick start _(planned)_
+## Setup _(planned)_
 
 ```
 git clone <this repo>
-cd voice-engine
+cd restaurant-voice-host
 pip install -r requirements.txt
-python setup.py            # downloads speech models once
-python run.py --pack packs/booking
+cp .env.example .env     # add your Twilio and LLM keys
+python load_data.py      # builds the SQLite database from the CSVs
+python server.py
 ```
 
-Text-only mode (no audio needed):
+Then expose the server publicly (a tunnel while developing, a hosted deployment for the submission) and point your Twilio number's voice settings at it.
 
-```
-python agent_text.py --pack packs/booking
-```
+Environment variables: Twilio account credentials, the LLM provider key, the public server URL.
 
-## Roadmap
+## Data
 
-- [ ] Text-only engine driven by `domain.yaml`
-- [ ] Second pack proving the engine is domain-agnostic
-- [ ] Speech in (faster-whisper) and out (Piper), VAD
-- [ ] Evaluation: WER, intent accuracy, slot F1, task success, latency
-- [ ] RAG over pack documents (BM25)
-- [ ] Custom vocabulary hints for ASR
-- [ ] Optional ASR fine-tuning for a domain
-- [ ] Browser mic UI and Docker packaging
-- [ ] Hinglish support (script normalisation, number words, code-switched ASR)
-- [ ] Multi-tenant API (optional)
+All data is made up: `menu.csv` (30 dishes), `tables.csv` (free tables by day and time) and `faq.md` (policies). No real customer data is stored.
 
 ## Evaluation _(to be filled with measured results)_
 
-| Metric | Baseline | After tuning |
-|---|---|---|
-| ASR word error rate (real recordings) | | |
-| WER on domain terms and numbers | | |
-| Intent accuracy (on ASR output) | | |
-| Slot F1 (on ASR output) | | |
-| Task success (scripted calls) | | |
-| End-to-end latency (CPU) | | |
+Test set: 100 ambiguous and 100 unambiguous utterances with gold readings, plus scripted booking and ordering calls.
 
-Test sets use real recordings kept separate from any synthetic training data.
+| Metric | Without ambiguity layer | With ambiguity layer |
+|---|---|---|
+| Ambiguity detection precision | n/a | |
+| Ambiguity detection recall | n/a | |
+| Wrong-order rate | | |
+| Task success (scripted calls) | | |
+| Clarification questions per call | | |
+| Time to first spoken reply | | |
 
 ## Known limitations
 
-- Off-script phrasing can fail; the agent falls back to asking the user to repeat.
-- CPU-only latency is a few seconds per turn on small models.
-- Not for medical advice or sensitive personal data. Sample packs use made-up data only.
+- Speech recognition errors on dish names can still cause misunderstandings; the agent confirms before booking or ordering.
+- Reply speed depends on the LLM and the network.
+- Not for allergy guarantees or medical advice. The agent refers allergy questions to staff.
+- English only for now. Hindi-English is future work.
+
+## Roadmap
+
+- [ ] Twilio number answering with a simple reply
+- [ ] Menu search, table booking and cancellation
+- [ ] Takeaway orders and FAQ retrieval
+- [ ] Guardrails, handoff and call logging
+- [ ] Ambiguity detector and clarification policy
+- [ ] Spoken-form normalisation and phonetic repair
+- [ ] Evaluation set and results
+- [ ] Public deployment, demo video, architecture write-up
+- [ ] Future: Hindi-English, other businesses through swappable configuration, offline speech stack
 
 ## Tech
 
-Python, faster-whisper, Silero VAD, Piper, scikit-learn, dateparser, rank_bm25, SQLite, FastAPI.
+Python, Twilio Conversation Relay, an LLM with tool calling, spaCy, SQLite, rank_bm25, FastAPI.
 
 ## License
 
-Choose one (e.g. MIT) and add a `LICENSE` file.
+MIT. See `LICENSE`.
